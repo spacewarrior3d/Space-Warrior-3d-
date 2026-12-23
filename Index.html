@@ -1,5 +1,6 @@
-<!doctype html>
-<head></head>
+<!DOCTYPE html>
+<html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>SPACE WARRIOR 3D</title>
@@ -27,6 +28,14 @@ button:disabled{opacity:.3}
 #knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#39c6ffaa}
 .act{position:absolute;right:16px;width:74px;height:74px;border-radius:50%!important;pointer-events:auto;font-size:11px!important;padding:0!important}
 </style>
+
+.site-nav{position:fixed;z-index:10;top:env(safe-area-inset-top,0);left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:7px;padding:8px 6px;background:#071329eF;border-bottom:1px solid #39c6ff66;touch-action:pan-y}
+.site-nav a{color:#dff7ff;text-decoration:none;font:700 10px Orbitron,system-ui,sans-serif;border:1px solid #39c6ff88;border-radius:7px;padding:7px 9px;background:#12305acc}
+.site-nav a:focus,.site-nav a:hover{background:#17618a;outline:1px solid #39c6ff}
+#menu{padding-top:62px}
+body.playing .site-nav{display:none}
+</head>
+<body>
 <div id="hud" class="ui" hidden>
 <div id="info"></div>
 <div class="bar"><i id="hp" style="background:#48e58a"></i></div>
@@ -40,35 +49,13 @@ button:disabled{opacity:.3}
 <button class="act" id="nova" style="bottom:192px">NOVA</button>
 </div>
 <div id="menu" class="ui"></div>
-<nav class="site-nav">
-  <a href="./index.html">Home</a>
-  <a href="./about.html">About</a>
-  <a href="./how-to-play.html">How to Play</a>
-  <a href="./privacy-policy.html">Privacy Policy</a>
-  <a href="./contact.html">Contact</a>
+<nav class="site-nav" aria-label="Main navigation">
+<a href="./index.html">Home</a>
+<a href="./about.html">About</a>
+<a href="./how-to-play.html">How to Play</a>
+<a href="./privacy-policy.html">Privacy Policy</a>
+<a href="./contact.html">Contact</a>
 </nav>
-
-<style>
-.site-nav {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-  padding: 14px;
-  background: #101b35;
-}
-.site-nav a {
-  color: white;
-  text-decoration: none;
-  padding: 10px 13px;
-  background: #203b65;
-  border-radius: 8px;
-  font-size: 14px;
-}
-.site-nav a:hover {
-  background: #087cf0;
-}
-</style>
 <script src="three.min.js"></script>
 <script>
 const $=i=>document.getElementById(i),R=(a,b)=>a+Math.random()*(b-a),T=THREE;
@@ -138,6 +125,89 @@ function nextWave(){
 if(mode=='campaign'&&wave>=total)return finish(true);
 if(mode=='boss'&&wave>=5)return finish(true);
 wave++;diff=mode=='campaign'?level:mode=='endless'?wave*1.5:mode=='boss'?wave*4:1;
+if(mode=='boss'||(mode=='endless'&&wave%5==0)||(mode=='campaign'&&level%5==0&&wave==total))return spawnBoss();
+const pool=['fighter','rock'];if(diff>1)pool.push('fast');if(diff>2)pool.push('bomber');if(diff>3)pool.push('heavy');
+if(mode=='practice')pool.push('fast','bomber','heavy');
+queue=Array.from({length:Math.min(30,6+Math.floor(diff))},()=>pool[R(0,pool.length)|0]);say('WAVE '+wave)}
+
+function start(md,lv=1){audio();mode=md;level=lv;for(const l of[shots,bolts,foes,drops,bits]){l.forEach(e=>e.dead=1);prune(l)}
+wave=score=cool=mcool=ncool=spawnT=0;total=3+Math.floor(lv/7);lives=3;hp=shield=100;power=1;speed=22;ammo=10;inv=2;wait=1;queue=[];boss=null;
+player.position.set(0,0,9);resetInput();state='play';document.body.classList.add('playing');$('menu').hidden=true;$('hud').hidden=false;say(md=='campaign'?'LEVEL '+lv:md.toUpperCase())}
+
+function damage(d){if(inv>0||mode=='practice'||state!='play')return;const s=Math.min(shield,d);shield-=s;hp-=d-s;inv=.5;sfx(160,40,.3,'square',.2);
+if(hp<=0){boom(player.position,35);lives--;if(lives<=0)return finish(false);hp=100;shield=60;inv=3;power=Math.max(1,power-1);say('SHIP LOST')}}
+function hurt(f,d){if(f.dead)return;f.hp-=d;if(f.hp>0)return;f.dead=1;score+=f.pts;boom(f.m.position,f.k=='boss'?80:14);
+if(f==boss){boss=null;drop(f.m.position,'life')}else if(Math.random()<.18)drop(f.m.position,['weapon','speed','shield','missile','health','life'][R(0,5.3)|0])}
+const DROPS={weapon:0xffd23f,speed:0x33ffcc,shield:0x3399ff,missile:0xff8833,health:0x55ee55,life:0xff55cc};
+function drop(p,k){add(drops,orb(DROPS[k],[1,1,1],'rock'),p.x,p.z,{k})}
+function take(k){if(k=='weapon')power=Math.min(4,power+1);if(k=='speed')speed=Math.min(36,speed+4);if(k=='shield')shield=100;if(k=='missile')ammo+=6;if(k=='health')hp=Math.min(100,hp+40);if(k=='life')lives=Math.min(6,lives+1);say(k.toUpperCase()+' UP');sfx(500,1400,.25,'sine',.2)}
+
+function shoot(){cool=.17;const p=player.position,w=[[0],[-.8,.8],[-1,0,1],[-1.8,-.6,.6,1.8]][power-1];
+for(const x of w)add(shots,orb(0x55eeff,[.18,.18,1.3]),p.x+x,p.z-2,{vx:power>2?x*2:0,vz:-60,dmg:1});sfx(880,200,.1,'square',.05)}
+function missile(){if(state!='play'||mcool>0||ammo<1)return;mcool=.45;if(mode!='practice')ammo--;add(shots,orb(0xff8833,[.4,.4,1.2]),player.position.x,player.position.z-2,{vx:0,vz:-30,dmg:12,home:1});sfx(200,900,.4,'sawtooth',.1)}
+function nova(){if(state!='play'||ncool>0)return;ncool=15;foes.forEach(f=>hurt(f,30));bolts.forEach(b=>b.dead=1);boom(player.position,60,0x55eeff)}
+
+function update(dt){
+inv-=dt;cool-=dt;mcool-=dt;ncool-=dt;msgT-=dt;if(msgT<0)$('msg').textContent='';
+let x=joy.x+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),z=joy.y+(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
+const n=Math.max(1,Math.hypot(x,z)),p=player.position;
+p.x=Math.max(-20,Math.min(20,p.x+x/n*speed*dt));p.z=Math.max(-16,Math.min(15,p.z+z/n*speed*dt));
+player.rotation.z+=(-x*.45-player.rotation.z)*Math.min(1,dt*9);bubble.visible=shield>0||inv>0;
+if(cool<=0&&(save.auto||held.fire||keys.Space))shoot();
+if(held.mis)missile();
+if(queue.length&&(spawnT-=dt)<=0){spawn(queue.pop());spawnT=Math.max(.35,1.3-diff*.05)}
+if(!queue.length&&!foes.length){wait-=dt;if(wait<=0){wait=1.5;nextWave()}}
+if(state!='play')return;
+for(const s of shots){const q=s.m.position;
+if(s.home){let t,d=1e9;for(const f of foes){const e=Math.hypot(f.m.position.x-q.x,f.m.position.z-q.z);if(e<d&&!f.dead){d=e;t=f}}
+if(t){s.vx+=((t.m.position.x-q.x)/d*45-s.vx)*dt*6;s.vz+=((t.m.position.z-q.z)/d*45-s.vz)*dt*6}s.m.rotation.y=Math.atan2(-s.vx,-s.vz)}
+q.x+=s.vx*dt;q.z+=s.vz*dt;if(q.z<-55||q.z>25||Math.abs(q.x)>35)s.dead=1;
+for(const f of foes)if(!s.dead&&!f.dead&&hit(s,f.m,f.r)){s.dead=1;hurt(f,s.dmg)}}
+for(const f of foes){if(f.dead)continue;const q=f.m.position;f.t+=dt;f.cd-=dt;
+if(f.k=='boss'){q.z=Math.min(-18,q.z+f.v*dt);q.x=Math.sin(f.t*.7)*15;f.m.rotation.y+=dt;
+if(f.cd<=0&&q.z>=-19){const rage=f.hp<f.max/2;f.cd=rage?.8:1.3;const a=Math.atan2(p.x-q.x,p.z-q.z);for(let i=-2-rage;i<=2+rage;i++)bolt(q.x,q.z+3,Math.sin(a+i*.22)*18,Math.cos(a+i*.22)*18,15)}}
+else{q.z+=f.v*dt;if(f.k=='fast')q.x+=Math.sin(f.t*4)*18*dt;if(f.k=='fighter')q.x+=Math.sign(p.x-q.x)*3*dt;if(f.k=='rock'){f.m.rotation.x+=dt;f.m.rotation.y+=dt*.7}
+if(f.cd<=0&&q.z<0&&f.k!='rock'&&f.k!='fast'){f.cd=Math.max(1,3.2-diff*.1);if(f.k=='bomber')bolt(q.x,q.z,0,11,25);else{const a=Math.atan2(p.x-q.x,p.z-q.z);for(const o of f.k=='heavy'?[-.2,0,.2]:[0])bolt(q.x,q.z,Math.sin(a+o)*18,Math.cos(a+o)*18)}}
+if(q.z>24)f.dead=1}
+if(!f.dead&&hit(f,player,f.r+1.2)){damage(f.k=='boss'?30:25);if(f!=boss)hurt(f,99)}}
+for(const b of bolts){const q=b.m.position;q.x+=b.vx*dt;q.z+=b.vz*dt;if(q.z>25||q.z<-55||Math.abs(q.x)>35)b.dead=1;if(!b.dead&&hit(b,player,1.4)){b.dead=1;damage(b.dmg)}}
+for(const d of drops){d.m.position.z+=6*dt;d.m.rotation.y+=dt*3;if(hit(d,player,2.8)){d.dead=1;take(d.k)}else if(d.m.position.z>22)d.dead=1}
+}
+function fx(dt){for(const b of bits){const q=b.m.position;q.x+=b.vx*dt;q.y+=b.vy*dt;q.z+=b.vz*dt;b.m.rotation.x+=dt*8;if((b.life-=dt)<=0)b.dead=1}
+for(const s of stars){s.position.z+=dt*14;if(s.position.z>280)s.position.z-=560}planets.forEach((o,i)=>o.rotation.y+=dt*.03*(i+1));flash.intensity*=Math.pow(.02,dt)}
+function hud(){$('info').textContent=`Score ${score} · Best ${Math.max(save.hi,score)} · Lives ${lives} · ${mode=='campaign'?'L'+level+' ':''}W${wave} · Gun ${power} · Missiles ${ammo}`;
+$('hp').style.width=Math.max(0,hp)+'%';$('sh').style.width=shield+'%';$('boss').hidden=!boss;if(boss)$('bhp').style.width=Math.max(0,boss.hp/boss.max*100)+'%';$('nova').textContent=ncool>0?Math.ceil(ncool):'NOVA'}
+
+function screen(title,items,note='',grid){const m=$('menu');m.hidden=false;m.innerHTML=`<h1>${title}</h1><p>${note}</p>`;let box=m;if(grid){box=document.createElement('div');box.className='grid';m.append(box)}
+for(const[label,fn,off]of items){const b=document.createElement('button');b.textContent=label;b.disabled=!!off;b.onclick=()=>{audio();sfx(600,900,.08,'sine',.1);fn()};(label=='Back'?m:box).append(b)}}
+function main(){state='menu';document.body.classList.remove('playing');$('hud').hidden=true;screen('SPACE WARRIOR 3D',[['Start Game',()=>start('campaign',Math.min(20,save.open))],['Level Selection',levels],['Endless Survival',()=>start('endless')],['Boss Battle',()=>start('boss')],['Practice',()=>start('practice')],['Settings',()=>settings(main)]],'High score '+save.hi+'<br><small>WASD/arrows move · Space fire · M missile · Shift nova · P pause</small>')}
+function levels(){screen('LEVELS',[...Array.from({length:20},(_,i)=>[i+1,()=>start('campaign',i+1),i+1>save.open]),['Back',main]],'Bosses at 5, 10, 15 and 20',true)}
+function settings(back){const t=(k,l)=>[l+': '+(save[k]?'On':'Off'),()=>{save[k]=!save[k];store();resize();settings(back)}];screen('SETTINGS',[t('auto','Auto fire'),t('sfx','Sound effects'),t('music','Music'),t('hq','High quality'),['Back',back]])}
+function pause(){if(state!='play')return;state='pause';resetInput();paused()}
+function paused(){screen('PAUSED',[['Resume',()=>{state='play';$('menu').hidden=true}],['Restart',()=>start(mode,level)],['Settings',()=>settings(paused)],['Main menu',main]])}
+function finish(win){state='end';document.body.classList.remove('playing');save.hi=Math.max(save.hi,score);if(win&&mode=='campaign')save.open=Math.max(save.open,Math.min(20,level+1));store();$('hud').hidden=true;
+const next=win&&mode=='campaign'&&level<20;screen(win?'VICTORY':'GAME OVER',[[next?'Next level':'Play again',()=>start(mode,next?level+1:level)],['Main menu',main]],'Score '+score+' · High score '+save.hi)}
+
+function resetInput(){for(const k in keys)keys[k]=0;held.fire=held.mis=0;joy={x:0,y:0};$('knob').style.transform=''}
+onkeydown=e=>{if(state=='play'&&/Arrow|Space|Shift/.test(e.code))e.preventDefault();keys[e.code]=1;if(e.repeat)return;if(e.code=='KeyM')missile();if(e.code.startsWith('Shift'))nova();if(e.code=='KeyP'||e.code=='Escape')pause()};
+onkeyup=e=>keys[e.code]=0;
+document.addEventListener('visibilitychange',()=>document.hidden&&pause());
+function press(id,down,up){const el=$(id);el.onpointerdown=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);down(e)};el.onpointerup=el.onpointercancel=el.onlostpointercapture=up}
+press('fire',()=>held.fire=1,()=>held.fire=0);press('mis',()=>{held.mis=1;missile()},()=>held.mis=0);press('nova',nova,()=>{});
+let sid=null;
+function steer(e){if(e.pointerId!==sid)return;const r=$('stick').getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45,l=Math.max(1,Math.hypot(x,y));joy={x:x/l,y:y/l};$('knob').style.transform=`translate(${joy.x*40}px,${joy.y*40}px)`}
+press('stick',e=>{sid=e.pointerId;steer(e)},()=>{sid=null;joy={x:0,y:0};$('knob').style.transform=''});$('stick').onpointermove=steer;
+$('pause').onclick=pause;
+
+let last=0;
+function loop(now){const dt=Math.min(.04,(now-last)/1000||0);last=now;
+if(state=='play')update(dt);if(state!='pause'){fx(dt);for(const l of[shots,bolts,foes,drops,bits])prune(l)}
+if(state=='play')hud();ren.render(scene,cam);requestAnimationFrame(loop)}
+main();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+mode=='boss'?wave*4:1;
 if(mode=='boss'||(mode=='endless'&&wave%5==0)||(mode=='campaign'&&level%5==0&&wave==total))return spawnBoss();
 const pool=['fighter','rock'];if(diff>1)pool.push('fast');if(diff>2)pool.push('bomber');if(diff>3)pool.push('heavy');
 if(mode=='practice')pool.push('fast','bomber','heavy');
