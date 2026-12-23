@@ -40,6 +40,35 @@ button:disabled{opacity:.3}
 <button class="act" id="nova" style="bottom:192px">NOVA</button>
 </div>
 <div id="menu" class="ui"></div>
+<nav class="site-nav">
+  <a href="./index.html">Home</a>
+  <a href="./about.html">About</a>
+  <a href="./how-to-play.html">How to Play</a>
+  <a href="./privacy-policy.html">Privacy Policy</a>
+  <a href="./contact.html">Contact</a>
+</nav>
+
+<style>
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px;
+  background: #101b35;
+}
+.site-nav a {
+  color: white;
+  text-decoration: none;
+  padding: 10px 13px;
+  background: #203b65;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.site-nav a:hover {
+  background: #087cf0;
+}
+</style>
 <script src="three.min.js"></script>
 <script>
 const $=i=>document.getElementById(i),R=(a,b)=>a+Math.random()*(b-a),T=THREE;
